@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Монополия 🎲</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- LOBBY -->
+<div id="lobby">
+  <div class="lobby-box">
+    <h1>🎲 Монополия</h1>
+    <p>Играй с друзьями онлайн</p>
+    <input id="playerName" type="text" placeholder="Ваше имя" maxlength="20"
+           onkeydown="if(event.key==='Enter')createRoom()">
+    <div class="lobby-btns">
+      <button onclick="createRoom()">Создать комнату</button>
+      <div class="join-row">
+        <input id="roomCodeInput" type="text" placeholder="Код" maxlength="5"
+               style="text-transform:uppercase" onkeydown="if(event.key==='Enter')joinRoom()">
+        <button class="btn-outline" onclick="joinRoom()">Войти</button>
+      </div>
+    </div>
+    <div id="lobbyError" class="error"></div>
+  </div>
+</div>
+
+<!-- WAITING -->
+<div id="waiting" style="display:none">
+  <div class="lobby-box">
+    <h2>Комната создана!</h2>
+    <p>Отправьте код друзьям</p>
+    <div class="code-badge" id="roomCodeDisplay"></div>
+    <div id="playersList"></div>
+    <div style="margin-top:16px;display:flex;flex-direction:column;gap:8px">
+      <button id="btnStart" onclick="startGame()" style="display:none">▶ Начать игру</button>
+      <div id="waitMsg" style="color:#888;font-size:0.9rem;text-align:center">Ожидание игроков (мин. 2)...</div>
+    </div>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="game" style="display:none">
+  <div id="leftPanel">
+    <div id="playersPanel">
+      <h3>Игроки</h3>
+      <div id="playerCards"></div>
+    </div>
+    <div id="logPanel">
+      <h3>История ходов</h3>
+      <div id="logList"></div>
+    </div>
+  </div>
+
+  <div id="boardWrap">
+    <div id="board"></div>
+    <!-- timer bar at bottom of board area -->
+    <div id="timerBar" style="position:absolute;bottom:0;left:0;right:0;height:4px;background:#3a3a3c">
+      <div id="timerFill" style="height:100%;background:#30d158;width:100%;border-radius:0 2px 2px 0;transition:width 1s linear,background 0.5s"></div>
+    </div>
+  </div>
+
+  <div id="chatBar">
+    <span style="font-size:13px;color:#888;white-space:nowrap;font-weight:600">Чат</span>
+    <input id="chatInput" type="text" placeholder="Введите сообщение..."
+           maxlength="100" onkeydown="if(event.key==='Enter')sendChat()">
+    <button onclick="sendChat()">→</button>
+  </div>
+
+  <div id="rightPanel">
+    <div id="myInfoBar">
+      <div class="my-avatar" id="myAvatar"></div>
+      <div class="my-name"  id="myName"></div>
+      <div class="my-money" id="myMoney"></div>
+      <div class="my-tag"   id="myTag"></div>
+    </div>
+    <div id="actionPanel"></div>
+    <div id="quickActions">
+      <button class="btn-trade" onclick="openTradeModal()">🤝 Сделка</button>
+      <button class="btn-money" onclick="openSendMoney(false)">💸 Перевод</button>
+      <button class="btn-loans" onclick="openLoans()">📋 Долги</button>
+    </div>
+    <div id="myPropsPanel">
+      <h3>Мои участки</h3>
+      <div id="propList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- SVG DICE OVERLAY -->
+<div id="diceOverlay">
+  <div id="diceBox">
+    <svg id="die1" class="svg-die" width="90" height="90" viewBox="0 0 90 90"></svg>
+    <div id="diceSum"></div>
+    <svg id="die2" class="svg-die" width="90" height="90" viewBox="0 0 90 90"></svg>
+  </div>
+</div>
+
+<!-- TURN POPUP -->
+<div id="turnPopup" style="display:none">
+  <div class="turn-popup-box">
+    <h2>Ваш ход!</h2>
+    <p id="turnPopupSub">Вперёд, к новым победам!</p>
+    <button id="btnRollPopup" onclick="closeTurnPopupAndRoll()">🎲 Бросить кубики</button>
+  </div>
+</div>
+
+<!-- BUY POPUP -->
+<div id="buyPopup" style="display:none">
+  <div class="buy-popup-box">
+    <div class="buy-property-icon"  id="buyIcon"></div>
+    <div class="buy-property-name"  id="buyName"></div>
+    <div class="buy-property-price" id="buyPrice"></div>
+    <div class="buy-property-sub"   id="buySub"></div>
+    <div class="buy-btns">
+      <button class="btn-decline" onclick="declineBuy()">❌ Отказ</button>
+      <button onclick="buyProperty()">✅ Купить</button>
+    </div>
+  </div>
+</div>
+
+<!-- TRADE MODAL -->
+<div id="tradeModal" style="display:none">
+  <div class="modal-box wide-modal">
+    <div class="modal-header">
+      <span>🤝 Предложить сделку</span>
+      <button class="modal-close" onclick="closeTradeModal()">✕</button>
+    </div>
+    <div class="trade-layout">
+      <div class="trade-side">
+        <div class="trade-side-title">Вы предлагаете</div>
+        <div class="trade-money-row">
+          <span>💰</span>
+          <input id="tradeOfferMoney" type="number" min="0" placeholder="0" class="trade-money-input">
+          <span>₽</span>
+        </div>
+        <div class="trade-props-label">Участки:</div>
+        <div id="tradeOfferProps" class="trade-props-list"></div>
+      </div>
+      <div class="trade-side">
+        <div class="trade-side-title">Хотите получить</div>
+        <div class="trade-money-row">
+          <span>💰</span>
+          <input id="tradeWantMoney" type="number" min="0" placeholder="0" class="trade-money-input">
+          <span>₽</span>
+        </div>
+        <div class="trade-props-label">Участки:</div>
+        <div id="tradeWantProps" class="trade-props-list"></div>
+      </div>
+    </div>
+    <div style="padding:14px 20px 0">
+      <div class="trade-props-label" style="margin-bottom:8px">С кем торгуем:</div>
+      <div id="tradeTargetList" class="trade-target-list"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeTradeModal()">Отмена</button>
+      <button onclick="submitTrade()">🤝 Отправить</button>
+    </div>
+  </div>
+</div>
+
+<!-- INCOMING TRADE -->
+<div id="tradeOfferModal" style="display:none">
+  <div class="modal-box">
+    <div class="modal-header"><span>🤝 Входящая сделка</span></div>
+    <div id="tradeOfferContent"></div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="respondTrade(false)">❌ Отклонить</button>
+      <button onclick="respondTrade(true)">✅ Принять</button>
+    </div>
+  </div>
+</div>
+
+<!-- SEND MONEY -->
+<div id="sendMoneyModal" style="display:none">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span id="sendMoneyTitle">💸 Перевод денег</span>
+      <button class="modal-close" onclick="closeSendMoney()">✕</button>
+    </div>
+    <div style="padding:14px 20px 0">
+      <div class="trade-props-label" style="margin-bottom:8px">Кому:</div>
+      <div id="sendMoneyTargetList" class="trade-target-list"></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;padding:14px 20px;justify-content:center">
+      <span style="font-size:15px">💰</span>
+      <input id="sendMoneyAmount" type="number" min="1" placeholder="Сумма"
+             class="trade-money-input" style="width:130px;font-size:16px">
+      <span style="font-size:15px">₽</span>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:#aaa;padding:0 20px 14px;cursor:pointer">
+      <input type="checkbox" id="sendMoneyIsLoan" style="width:16px;height:16px">
+      Это долг (записывается в журнал долгов)
+    </label>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeSendMoney()">Отмена</button>
+      <button onclick="submitSendMoney()">Отправить</button>
+    </div>
+  </div>
+</div>
+
+<!-- LOANS -->
+<div id="loansModal" style="display:none">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span>📋 Долги</span>
+      <button class="modal-close" onclick="document.getElementById('loansModal').style.display='none'">✕</button>
+    </div>
+    <div id="loansContent" style="min-height:60px"></div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="document.getElementById('loansModal').style.display='none'">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- WIN -->
+<div id="winScreen" style="display:none">
+  <div class="win-box">
+    <h1>🏆 Победа!</h1>
+    <p id="winText"></p>
+    <button onclick="location.reload()">🔄 Новая игра</button>
+  </div>
+</div>
+
+<!-- звук броска (base64 короткий клик) -->
+<audio id="diceSound" preload="auto">
+  <source src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=" type="audio/wav">
+</audio>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
